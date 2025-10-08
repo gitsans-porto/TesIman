@@ -728,17 +728,9 @@
 
             // ===== EVENT LISTENERS =====
             const setupEventListeners = () => {
-                document.getElementById('goToLoginBtn').addEventListener('click', () => renderAuthPage('login'));
-                document.getElementById('goToRegisterBtn').addEventListener('click', () => renderAuthPage('register'));
                 document.addEventListener('closeModal', closeModal);
 
-                app.addEventListener('change', e => {
-                    if (e.target.id === 'auth-user-type') {
-                        const isLogin = e.target.closest('#authContent').querySelector('h2').textContent.includes('Login');
-                        document.getElementById('auth-form-container').innerHTML = renderAuthFormFields(isLogin, e.target.value);
-                    }
-                });
-                
+                // Listener untuk form submit (sudah benar, tidak perlu diubah)
                 app.addEventListener('submit', e => {
                     e.preventDefault();
                     if (e.target.id === 'auth-form') handleAuth(e, e.target.closest('#authContent').querySelector('h2').textContent.includes('Login'));
@@ -750,45 +742,80 @@
                         saveData();
                         showNotification('Berhasil', 'Alat baru telah ditambahkan.');
                         e.target.reset();
+                        renderAdminPage('manage');
                     }
                 });
 
+                // Listener untuk change event (sudah benar)
+                 app.addEventListener('change', e => {
+                    if (e.target.id === 'auth-user-type') {
+                        const isLogin = e.target.closest('#authContent').querySelector('h2').textContent.includes('Login');
+                        document.getElementById('auth-form-container').innerHTML = renderAuthFormFields(isLogin, e.target.value);
+                    }
+                    if (e.target.closest('#adminContentHistory')) {
+                        renderAdminBorrowingHistory();
+                    }
+                });
+
+                // ===== PENGENDALI KLIK TERPUSAT (EVENT DELEGATION) =====
                 app.addEventListener('click', e => {
-                    const button = e.target.closest('button');
-                    if (!button) return;
+                    const target = e.target;
                     
+                    // Navigasi (<a> tags)
+                    const userNavLink = target.closest('.user-nav-link');
+                    if (userNavLink) {
+                        e.preventDefault();
+                        renderUserPage(userNavLink.dataset.page);
+                        return;
+                    }
+
+                    const adminTabLink = target.closest('.admin-tab-link');
+                    if (adminTabLink) {
+                        e.preventDefault();
+                        renderAdminPage(adminTabLink.dataset.tab);
+                        return;
+                    }
+
+                    // Semua elemen <button>
+                    const button = target.closest('button');
+                    if (!button) return;
+
+                    // Splash Page Buttons
+                    if (button.id === 'goToLoginBtn') renderAuthPage('login');
+                    if (button.id === 'goToRegisterBtn') renderAuthPage('register');
+                    
+                    // General Buttons
                     if (button.classList.contains('back-to-splash-btn')) showPage('splash');
-                    if (button.closest('#userBottomNav')) renderUserPage(button.closest('.user-nav-link').dataset.page);
+                    if (button.id === 'userLogoutBtn' || button.id === 'adminLogoutBtn') logout();
+                    
+                    // User Page Buttons
                     if (button.classList.contains('nav-button-action')) renderUserPage(button.dataset.page);
                     if (button.classList.contains('borrow-btn')) handleBorrow(button.dataset.itemId);
                     if (button.classList.contains('return-item-btn')) showReturnForm(button.dataset.borrowId);
-                    if (button.id === 'userLogoutBtn' || button.id === 'adminLogoutBtn') logout();
                     
-                    // Admin clicks
-                    if (button.closest('#adminDashboardPage')) {
-                        if(button.closest('.admin-tab-link')) renderAdminPage(button.closest('.admin-tab-link').dataset.tab);
-                        if(button.classList.contains('delete-item-btn')) showConfirm('Hapus Alat?', 'Anda yakin ingin menghapus alat ini?', () => {
+                    // Admin Page Buttons
+                    if (button.classList.contains('delete-item-btn')) {
+                        showConfirm('Hapus Alat?', 'Anda yakin ingin menghapus alat ini?', () => {
                             items = items.filter(i => i.id != button.dataset.itemId);
-                            saveData(); renderAdminPage('manage');
-                        });
-                        if(button.classList.contains('validate-return-btn')) {
-                            const borrowing = borrowings.find(b => b.id == button.dataset.borrowId);
-                            const item = items.find(i => i.id === borrowing.itemId);
-                            borrowing.status = 'selesai';
-                            borrowing.adminValidationDate = new Date().toISOString();
-                            if(borrowing.returnCondition !== 'Hilang' && borrowing.returnCondition !== 'Rusak Berat') item.available += borrowing.quantity;
                             saveData();
-                            showNotification('Berhasil', 'Pengembalian telah divalidasi.');
-                            renderAdminPage('validation');
-                        }
-                        if (button.classList.contains('view-detail-btn')) showBorrowingDetails(button.dataset.borrowId);
-                        if (button.id === 'generateReportBtn') generateReport();
-                        if (button.id === 'downloadPdfBtn') downloadReportAsPDF();
+                            renderAdminPage('manage');
+                        });
                     }
-                });
-                
-                app.addEventListener('change', e => {
-                    if (e.target.closest('#adminContentHistory')) renderAdminBorrowingHistory();
+                    if (button.classList.contains('validate-return-btn')) {
+                        const borrowing = borrowings.find(b => b.id == button.dataset.borrowId);
+                        const item = items.find(i => i.id === borrowing.itemId);
+                        borrowing.status = 'selesai';
+                        borrowing.adminValidationDate = new Date().toISOString();
+                        if (borrowing.returnCondition !== 'Hilang' && borrowing.returnCondition !== 'Rusak Berat') {
+                            item.available += borrowing.quantity;
+                        }
+                        saveData();
+                        showNotification('Berhasil', 'Pengembalian telah divalidasi.');
+                        renderAdminPage('validation');
+                    }
+                    if (button.classList.contains('view-detail-btn')) showBorrowingDetails(button.dataset.borrowId);
+                    if (button.id === 'generateReportBtn') generateReport();
+                    if (button.id === 'downloadPdfBtn') downloadReportAsPDF();
                 });
             };
             
@@ -801,3 +828,4 @@
 
 </body>
 </html>
+
